@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Today Is Monday — Menu Quiz</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#1b263b; --muted:#e6e7ee; --good:#16a34a; --bad:#ef4444;
+    --bg-top:hsl(45 100% 96%); --bg-mid:hsl(174 100% 95%); --bg-bottom:hsl(280 100% 97%);
+    --accent:hsl(193 84% 44%); --accent2:hsl(340 82% 55%);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--ink); font:16px/1.45 "Nunito", system-ui, sans-serif;
+    background:
+      radial-gradient(12px 12px at 12% 8%, rgba(0,0,0,.025) 10%, transparent 11%) repeat,
+      radial-gradient(12px 12px at 77% 73%, rgba(0,0,0,.02) 10%, transparent 11%) repeat,
+      linear-gradient(180deg, var(--bg-top), var(--bg-mid) 55%, var(--bg-bottom));
+    background-size: 220px 220px, 260px 260px, auto;
+    min-height:100dvh; display:grid; grid-template-rows:auto 1fr;
+  }
+  header{
+    background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 92%, white 8%), color-mix(in oklab, var(--accent2) 88%, white 12%));
+    color:#fff; padding:16px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border-bottom-left-radius:18px; border-bottom-right-radius:18px; box-shadow:0 8px 24px rgba(0,0,0,.10);
+  }
+  h1{margin:0; font:700 clamp(18px,2.6vw,32px)/1.1 "Baloo 2", system-ui, sans-serif; letter-spacing:.2px}
+  .controls{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .pill, select, button{
+    background:#fff; border:0; border-radius:999px; padding:10px 12px; box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 8px 18px rgba(13,27,42,.12);
+  }
+  select, button{cursor:pointer}
+  button:hover{transform:translateY(-1px)}
+  main{padding:18px; display:grid; gap:18px; grid-template-columns:360px 1fr}
+  @media (max-width:980px){ main{ grid-template-columns:1fr } }
+
+  /* Left: panel (shows day animal or the food, depending on mode) */
+  .panel{
+    background:color-mix(in oklab, #fffef8 92%, white 8%); border:1px solid rgba(0,0,0,.05);
+    border-radius:18px; padding:16px; box-shadow:0 8px 18px rgba(0,0,0,.08); position:sticky; top:12px; height:fit-content;
+    display:grid; gap:12px;
+  }
+  .dayTitle{margin:0; font-weight:800; font-size:22px}
+  .displayBox{display:grid; place-items:center; background:#fff; border-radius:16px; padding:10px; border:1px dashed #cbd5e1}
+  .displayBox img{width:100%; max-width:280px; height:180px; object-fit:contain}
+  .prompt{
+    background:linear-gradient(180deg, #f0fff4, #e6fffb); color:#064e3b; border:1px solid rgba(16,185,129,.25);
+    border-radius:12px; padding:10px 12px; font-weight:700
+  }
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .mono{font-family:ui-monospace, Menlo, Consolas, "Courier New", monospace; opacity:.8}
+
+  /* Right: choices grid */
+  .grid{
+    display:grid; gap:12px; align-content:start;
+    grid-template-columns:repeat(auto-fit, minmax(170px,1fr));
+  }
+  .card{
+    background:#fff; border-radius:16px; padding:10px; display:grid; gap:8px; place-items:center;
+    border:2px solid transparent; box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 10px 18px rgba(0,0,0,.08);
+    cursor:pointer; transition:transform .12s ease, box-shadow .18s ease, border-color .2s ease, filter .2s ease;
+  }
+  .card:hover{ transform:translateY(-2px) scale(1.01); box-shadow:0 1px 0 rgba(255,255,255,.95) inset, 0 14px 26px rgba(0,0,0,.12) }
+  .card img{width:100%; max-width:200px; height:120px; object-fit:contain}
+  .card .cap{font-weight:800}
+  .card.correct{ border-color:var(--good) }
+  .card.wrong{ border-color:var(--bad); animation:shake .35s linear }
+  @keyframes shake{ 20%{transform:translateX(-3px)} 40%{transform:translateX(3px)} 60%{transform:translateX(-2px)} 80%{transform:translateX(2px)} }
+
+  .status{font-size:13px; padding:6px 10px; border-radius:999px; display:inline-block; background:#eef2ff; color:#1e3a8a}
+
+  /* confetti */
+  .confetti{position:fixed; top:-10px; width:8px; height:8px; background:hsl(var(--h) 90% 60%); border-radius:2px; pointer-events:none;
+            transform:translateY(0); transition:transform 1s ease-out; z-index:9999}
+</style>
+</head>
+<body>
+<header>
+  <h1>Today Is Monday — Menu Quiz</h1>
+  <div class="controls">
+    <select id="mode">
+      <option value="level1" selected>Level 1 (Mon → Sun)</option>
+      <option value="hard">Level 2 (Sun → Mon)</option>
+      <option value="findday">Level 3 — Find the day (Hardest)</option>
+    </select>
+    <button id="newGame">New Game</button>
+    <button id="repeat">Repeat Prompt</button>
+    <span class="pill mono" id="progress">1 / 7</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: Day animal OR Food (depends on mode) -->
+  <aside class="panel">
+    <p class="dayTitle" id="panelTitle">Monday</p>
+    <div class="displayBox"><img id="panelImg" alt="display" /></div>
+    <div class="prompt" id="promptText">Today is Monday. What are we going to eat?</div>
+    <div class="row">
+      <span class="status" id="status">Click the answer!</span>
+    </div>
+  </aside>
+
+  <!-- RIGHT: Choices grid (foods OR days, depending on mode) -->
+  <section class="grid" id="choiceGrid" aria-label="Choose the answer"></section>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- Assets (new day images + same food images) ---------- */
+const DAY_IMG = {
+  "Monday":    "https://i.postimg.cc/DZssmqzx/Monday.png",
+  "Tuesday":   "https://i.postimg.cc/FRcc1jRt/tuesday.png",
+  "Wednesday": "https://i.postimg.cc/90h99rR4/Wednesday.png",
+  "Thursday":  "https://i.postimg.cc/d3jyjwrQ/thursday.png",
+  "Friday":    "https://i.postimg.cc/RZswYS8R/friday.png",
+  "Saturday":  "https://i.postimg.cc/CxPb2htJ/Saturday.png",
+  "Sunday":    "https://i.postimg.cc/3wk2QM5q/sunday.png"
+};
+
+const MENU = [
+  { day:"Monday",    food:"String Beans",     img:"https://i.postimg.cc/NFfhL0j8/string-beans.png" },
+  { day:"Tuesday",   food:"Spaghetti",        img:"https://i.postimg.cc/2y8p35SF/spaghetti.png" },
+  { day:"Wednesday", food:"Soup (ZOOOOOP)",   img:"https://i.postimg.cc/prXNydLc/zooop.png" },
+  { day:"Thursday",  food:"Roast Beef",       img:"https://i.postimg.cc/0QCR8SPy/roast-beef.png" },
+  { day:"Friday",    food:"Fresh Fish",       img:"https://i.postimg.cc/sXJdVWs2/fish.png" },
+  { day:"Saturday",  food:"Chicken",          img:"https://i.postimg.cc/fLvnwdDy/chicken.png" },
+  { day:"Sunday",    food:"Ice Cream",        img:"https://i.postimg.cc/NMtvqDqK/Ice-cream.png" }
+];
+
+/* ---------- State ---------- */
+const $ = s => document.querySelector(s);
+const choiceGrid = $("#choiceGrid");
+const panelTitle = $("#panelTitle");
+const panelImg = $("#panelImg");
+const promptText = $("#promptText");
+const statusEl = $("#status");
+const progressEl = $("#progress");
+
+let order = [];        // indices for rounds (days or foods depending on mode)
+let idx = 0;           // current round index
+let usVoice = null;    // American voice
+
+const shuffle = arr => arr.slice().sort(()=>Math.random()-0.5);
+
+/* ---------- Speech (prefer American voice) ---------- */
+function pickAmericanVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || !voices.length) return null;
+  return voices.find(v => (v.lang || "").toLowerCase().startsWith("en-us"))
+      || voices.find(v => (v.lang || "").toLowerCase().startsWith("en-"))
+      || voices[0];
+}
+function primeVoicesAndPick(){
+  if (!("speechSynthesis" in window)) return;
+  usVoice = pickAmericanVoice();
+  window.speechSynthesis.onvoiceschanged = () => {
+    usVoice = pickAmericanVoice();
+  };
+}
+function speak(text){
+  if(!("speechSynthesis" in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1;
+  if (usVoice) u.voice = usVoice;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+/* ---------- Builders (depending on mode) ---------- */
+function buildFoodChoicesRandom(onPickCb){
+  // show all foods, randomized
+  const choices = shuffle(MENU);
+  choiceGrid.innerHTML = "";
+  choices.forEach(item => {
+    const card = document.createElement("button");
+    card.className = "card";
+    card.setAttribute("aria-label", item.food);
+    card.innerHTML = `
+      <img src="${item.img}" alt="${item.food}">
+      <div class="cap">${item.food}</div>
+    `;
+    card.addEventListener("click", () => onPickCb(item.food, card));
+    choiceGrid.append(card);
+  });
+}
+
+function buildDayChoices(onPickCb){
+  // show all day animal cards with captions (not randomized by spec, but we can randomize for variety)
+  const days = shuffle(MENU.map(m => m.day));
+  choiceGrid.innerHTML = "";
+  days.forEach(day => {
+    const card = document.createElement("button");
+    card.className = "card";
+    card.setAttribute("aria-label", day);
+    card.innerHTML = `
+      <img src="${DAY_IMG[day]}" alt="${day}">
+      <div class="cap">${day}</div>
+    `;
+    card.addEventListener("click", () => onPickCb(day, card));
+    choiceGrid.append(card);
+  });
+}
+
+/* ---------- Round rendering ---------- */
+function showRound(){
+  const mode = $("#mode").value;
+
+  if(mode === "findday"){
+    // Level 3 — find the day (hardest): show FOOD, choose DAY
+    const item = MENU[order[idx]]; // order is a shuffled list of food indices
+    panelTitle.textContent = item.food;
+    panelImg.src = item.img;
+    panelImg.alt = item.food;
+    promptText.textContent = `Which day are we going to eat ${item.food}?`;
+    statusEl.textContent = "Click the day!";
+    progressEl.textContent = `${idx+1} / 7`;
+
+    buildDayChoices((pickedDay, el) => {
+      const correctDay = item.day;
+      const ok = pickedDay === correctDay;
+      if(ok){
+        el.classList.add("correct");
+        statusEl.textContent = "Correct! 🎉";
+        speak("Correct!");
+        confetti();
+        setTimeout(()=>{
+          el.classList.remove("correct");
+          idx++;
+          if(idx >= order.length) endGame();
+          else showRound();
+        }, 800);
+      }else{
+        el.classList.add("wrong");
+        statusEl.textContent = "Try again!";
+        speak("Try again!");
+        setTimeout(()=> el.classList.remove("wrong"), 500);
+      }
+    });
+
+    speak(promptText.textContent);
+    return;
+  }
+
+  // Levels 1 & 2: show DAY animal, choose FOOD (randomized grid)
+  const item = MENU[order[idx]]; // order is day order (forward/backward)
+  panelTitle.textContent = item.day;
+  panelImg.src = DAY_IMG[item.day];
+  panelImg.alt = `${item.day} animal`;
+  promptText.textContent = `Today is ${item.day}. What are we going to eat?`;
+  statusEl.textContent = "Click the food!";
+  progressEl.textContent = `${idx+1} / 7`;
+
+  buildFoodChoicesRandom((pickedFood, el) => {
+    const correctFood = item.food;
+    const ok = pickedFood === correctFood;
+    if(ok){
+      el.classList.add("correct");
+      statusEl.textContent = "Correct! 🎉";
+      speak("Correct!");
+      confetti();
+      setTimeout(()=>{
+        el.classList.remove("correct");
+        idx++;
+        if(idx >= order.length) endGame();
+        else showRound();
+      }, 800);
+    }else{
+      el.classList.add("wrong");
+      statusEl.textContent = "Try again!";
+      speak("Try again!");
+      setTimeout(()=> el.classList.remove("wrong"), 500);
+    }
+  });
+
+  speak(promptText.textContent);
+}
+
+/* ---------- Game flow ---------- */
+function newGame(){
+  const mode = $("#mode").value;
+
+  if(mode === "level1"){
+    // Mon → Sun
+    order = [0,1,2,3,4,5,6];
+  }else if(mode === "hard"){
+    // Sun → Mon
+    order = [6,5,4,3,2,1,0];
+  }else{
+    // findday — randomize foods for each of 7 rounds
+    order = shuffle([0,1,2,3,4,5,6]);
+  }
+  idx = 0;
+  showRound();
+}
+
+function endGame(){
+  promptText.textContent = "Great job! You finished the week!";
+  statusEl.textContent = "Click New Game to play again.";
+  speak("Great job! You finished the week!");
+}
+
+/* ---------- Confetti ---------- */
+function confetti(){
+  const n = 60;
+  for(let i=0;i<n;i++){
+    const p = document.createElement("div");
+    p.className = "confetti";
+    p.style.left = (Math.random()*100)+"vw";
+    p.style.setProperty("--h", Math.floor(Math.random()*360));
+    document.body.append(p);
+    requestAnimationFrame(()=> p.style.transform = `translateY(${120+Math.random()*60}vh) rotate(${Math.random()*720}deg)`);
+    setTimeout(()=> p.remove(), 1200);
+  }
+}
+
+/* ---------- Events ---------- */
+$("#newGame").addEventListener("click", newGame);
+$("#repeat").addEventListener("click", () => speak(promptText.textContent));
+$("#mode").addEventListener("change", newGame);
+
+/* ---------- Init ---------- */
+primeVoicesAndPick();
+newGame();
+</script>
+</body>
+</html>
